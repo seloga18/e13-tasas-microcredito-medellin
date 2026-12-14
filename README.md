@@ -145,6 +145,6 @@ Una fila de `mart.fct_desembolsos` = una llave del staging: lo que una entidad d
 
 | Control | Esperaba | Salió | ¿Cuadra? |
 |---|---|---|---|
-| Filas del staging → filas del hecho | 57.835 → 57.835 | | |
-| Llaves = filas en el hecho (`sql/granularidad_hecho.sql`) | 57.835 = 57.835 | | |
-| El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta, entidad por entidad | Sí | | |
+| Filas del staging → filas del hecho | 57.835 → 57.835 | 57.835 → 57.835 | Sí |
+| Llaves = filas en el hecho (`sql/granularidad_hecho.sql`) | 57.835 = 57.835 | 57.835 = 57.835 | Sí |
+| El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta, entidad por entidad | Sí | Sí: las 15 entidades dan igual | Sí |
