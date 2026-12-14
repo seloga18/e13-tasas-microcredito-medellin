@@ -66,21 +66,26 @@ e) Las filas para la tabla del README.
 f) Dos preguntas que yo debería poder responder sobre este SQL antes de hacer commit. No me des las respuestas.
 
 FICHA DE MI FUENTE
-Equipo: [E__]
-Pregunta del proyecto: [la del brief]
-Usuario y decisión: [quién decide qué con esto, y cada cuánto]
-Fuente: [nombre y endpoint, por ejemplo https://www.datos.gov.co/resource/xxxx-xxxx.json]
-Qué representa una fila del bruto: [con palabras]
-Campo que identifica una fila: [socrata_id u otro]
-Tabla en el bruto: [bruto.nombre, como la dejó preparar_carga.py]
-Filas en el bruto (COUNT en BigQuery = traídas en conteos.csv): [ ]
-Columnas del bruto (salida de bq show --schema): [pega aquí]
-Tres filas de ejemplo (salida de bq head; datos de personas cambiados por XXX): [pega aquí]
+Equipo: E13
+Pregunta del proyecto: ¿Qué entidades le prestan más barato a las microempresas de Medellín en crédito productivo, y cómo cambian sus tasas mes a mes desde enero de 2025?
+Usuario y decisión: el equipo de fortalecimiento empresarial de la Secretaría de Desarrollo Económico de Medellín decide cada mes qué entidades y productos de crédito productivo recomienda a los microempresarios.
+Fuente: Superfinanciera · Tasas de interés activas por tipo de crédito (histórico) · https://www.datos.gov.co/resource/w9zh-vetq.json · filtro: fecha_corte >= '2025-01-01', codigo_municipio=05001, tama_o_de_empresa=Microempresa, tipo_de_cr_dito=Crédito productivo
+Qué representa una fila del bruto: el total de una semana (fecha_corte) de los créditos productivos que una entidad desembolsó a microempresas de Medellín para una misma combinación de producto, plazo, garantía, tipo de persona, rango de monto, CIIU y otras categorías. No es un crédito individual, aunque muchas filas tienen numero_de_creditos = 1.
+Campo que identifica una fila: socrata_id
+Tabla en el bruto: bruto.w9zh_vetq
+Filas en el bruto (COUNT en BigQuery = traídas en conteos.csv): 57835
+Columnas del bruto (salida de bq show --schema): socrata_id, socrata_creado, socrata_actualizado, socrata_version, tipo_entidad, nombre_tipo_entidad, codigo_entidad, nombre_entidad, fecha_corte, tipo_de_persona, sexo, tama_o_de_empresa, tipo_de_cr_dito, tipo_de_garant_a, producto_de_cr_dito, plazo_de_cr_dito, tasa_efectiva_promedio, margen_adicional_a_la, montos_desembolsados, numero_de_creditos, grupo_etnico, antiguedad_de_la_empresa, tipo_de_tasa, rango_monto_desembolsado, clase_deudor, codigo_ciiu, codigo_municipio, archivo_origen (todas STRING)
+Tres filas de ejemplo (salida de bq head; datos de personas cambiados por XXX):
+{"socrata_id":"row-qxjg-rj9y~anxz","tipo_entidad":"1","nombre_tipo_entidad":"BC-ESTABLECIMIENTO BANCARIO","codigo_entidad":"7","nombre_entidad":"Bancolombia","fecha_corte":"2026-08-28T00:00:00.000","tipo_de_persona":"Natural","sexo":"XXX","tama_o_de_empresa":"Microempresa","tipo_de_cr_dito":"Crédito productivo","tipo_de_garant_a":"Garantía fondo nacional de garantías (FNG)","producto_de_cr_dito":"Crédito productivo urbano (sin recursos de redescuento)","plazo_de_cr_dito":"Más de 1 año y hasta 3 años","tasa_efectiva_promedio":"47.47","margen_adicional_a_la":"0.0","montos_desembolsados":"33400000","numero_de_creditos":"1","grupo_etnico":"XXX","antiguedad_de_la_empresa":"más de 10 años","tipo_de_tasa":"FS","rango_monto_desembolsado":"Mayor a 12 SMLMV y menor o igual a 25 SMLMV","clase_deudor":"Deudor de la entidad","codigo_ciiu":"8299","codigo_municipio":"05001"}
+{"socrata_id":"row-kmhk_jdkn_de4d","tipo_entidad":"1","nombre_tipo_entidad":"BC-ESTABLECIMIENTO BANCARIO","codigo_entidad":"7","nombre_entidad":"Bancolombia","fecha_corte":"2026-08-28T00:00:00.000","tipo_de_persona":"Natural","sexo":"XXX","tama_o_de_empresa":"Microempresa","tipo_de_cr_dito":"Crédito productivo","tipo_de_garant_a":"Garantía fondo nacional de garantías (FNG)","producto_de_cr_dito":"Crédito productivo urbano (sin recursos de redescuento)","plazo_de_cr_dito":"Más de 1 año y hasta 3 años","tasa_efectiva_promedio":"50.06","margen_adicional_a_la":"0.0","montos_desembolsados":"11600000","numero_de_creditos":"1","grupo_etnico":"XXX","antiguedad_de_la_empresa":"más de 10 años","tipo_de_tasa":"FS","rango_monto_desembolsado":"Mayor a 6 SMLMV y menor o igual a 12 SMLMV","clase_deudor":"Deudor de la entidad","codigo_ciiu":"8299","codigo_municipio":"05001"}
+(Cambia estas filas por las de tu bq head si quieres; estas salieron de la API con el mismo filtro.)
 Lo raro que vimos en la fuente, con cifra (formatos, vacíos, nombres escritos distinto, copias):
-- [ej.: la columna mes llega como texto: «Enero», «Febrero»…]
-- [ ]
-Columnas con datos de personas que no deben pasar al staging: [ninguna / cuáles]
-Indicadores del brief: 1. [ ] 2. [ ] 3. [ ]
+- Todos los números y la fecha llegan como texto; fecha_corte trae hora (T00:00:00.000) y siempre es 00:00.
+- 254 filas con tasa_efectiva_promedio = 0.0, todas de Bold C.F. (de 3.048 filas de esa entidad).
+- La fuente no trae un id de negocio: falta comprobar si una misma combinación de entidad, fecha y categorías se repite con distinto socrata_id.
+- 15 entidades; Mibanco (16.215 filas), Bancamía (9.623) y Bancolombia (8.595) son las que más filas tienen.
+Columnas con datos de personas que no deben pasar al staging: sexo y grupo_etnico (muchas filas son de un solo crédito y el proyecto no los usa).
+Indicadores del brief: 1. Tasa efectiva promedio ponderada por monto desembolsado, por entidad y mes 2. Participación de cada entidad en el monto y en el número de créditos desembolsados 3. Diferencia mensual entre la tasa de cada entidad y el promedio del mercado en Medellín
 
 Por ahora no escribas SQL. Responde «Listo» y dime qué le falta a la ficha, si le falta algo. Después te pido cada paso.
 ```
@@ -268,8 +273,8 @@ Una fila por paso. Va en tu pull request.
 
 | Paso | Qué me propuso | Qué comprobé (cifra) | Qué cambié y por qué |
 |---|---|---|---|
-| A | | | |
-| B | | | |
+| A | La vista staging.stg_w9zh_vetq con T1 (números), T2 (fecha) y T3 (tasa 0 a nulo) | En la API: 254 tasas en 0.0 y 57.835 filas con el filtro. En BigQuery: 57.835 filas antes y después, 91 fechas de corte, 254 tasas en 0 pasadas a nulo | Quité sexo y grupo_etnico del staging: casi son datos de un crédito individual y no los uso |
+| B | sql/controles_stg.sql con 18 controles: filas, vacíos, no convertidos y nulos nuevos | [pon los valores que te dio bq query] | Separé «ya venía vacío» de «no convirtió» para cada SAFE_CAST |
 | C | | | |
 | D | | | |
 | E | | | |
