@@ -157,3 +157,12 @@ Consulta: sql/indicador_1.sql
    Respuesta: Si el indicador sale igual desde la consulta y desde el hecho, se comprueba que el hecho no perdió ni duplicó filas y que guarda bien la tasa y el monto. Las 15 entidades dieron igual y hay 57.835 filas en ambos lados.
 3. Si una entidad tiene muy pocas filas (como AV Villas), ¿la recomendarías a un microempresario con base en su tasa? ¿Por qué?
    Respuesta: No. Las entidades están obligadas a reportar a la Superfinanciera, así que 3 registros indican que AV Villas casi no le presta a microempresas en Medellín. Es una muestra muy pequeña para considerarla representativa, y su tasa podría cambiar mucho con una sola semana nueva.
+
+## Mi consulta en 3 respuestas (S6)
+Consulta: sql/indicador_1.sql
+1. ¿Por qué Mibanco tiene 9.051 filas y AV Villas solo 3? ¿Qué te dice eso sobre confiar en la tasa de cada uno?
+   Respuesta: Con 9.051 filas y unos 119 mil millones desembolsados, la tasa de Mibanco es un promedio sólido. La de AV Villas sale de 3 desembolsos y podría ser un caso puntual.
+2. ¿Por qué se calcula el indicador también desde la tabla de hechos y se compara?
+   Respuesta: Si el indicador sale igual desde la consulta y desde el hecho, se comprueba que el hecho no perdió ni duplicó filas y que guarda bien la tasa y el monto. Las 15 entidades dieron igual y hay 57.835 filas en ambos lados.
+3. Si una entidad tiene muy pocas filas (como AV Villas), ¿la recomendarías a un microempresario con base en su tasa? ¿Por qué?
+   Respuesta: No. Las entidades están obligadas a reportar a la Superfinanciera, así que 3 registros indican que AV Villas casi no le presta a microempresas en Medellín. Es una muestra muy pequeña para considerarla representativa, y su tasa podría cambiar mucho con una sola semana nueva.
