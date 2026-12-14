@@ -13,8 +13,8 @@ Equipo E13 · Análisis de Datos Intermedio · Estud-IA (Capa 2)
 | Campo que la identifica | `:id` de la API (`socrata_id` en BigQuery). La fuente no trae un id de negocio. |
 | Cada cuánto se actualiza | Semanal según la ficha. El histórico llega hasta el corte del 2026-08-28. |
 | Dato a confirmar | Qué significan las tasas en 0.0 (254 filas, todas de Bold C.F.) y si una misma combinación de entidad, fecha y categorías se repite con distinto `:id`. |
-| Tres indicadores | 1. Tasa efectiva promedio ponderada por monto desembolsado, por entidad y mes. · 2. Participación de cada entidad en el monto y en el número de créditos desembolsados. · 3. Diferencia mensual entre la tasa de cada entidad y el promedio del mercado en Medellín. |
-| Terminó bien si… | Las filas en BigQuery son iguales a las traídas en `conteos.csv` (57.835 el 2026-12-14) y sale una tabla mensual con las entidades ordenadas por tasa ponderada. |
+| Tres indicadores | 1. Tasa efectiva promedio ponderada por monto desembolsado, por entidad, en 2026 (enero–agosto). · 2. Participación de cada entidad en el monto y en el número de créditos desembolsados. · 3. Diferencia mensual entre la tasa de cada entidad y el promedio del mercado en Medellín. |
+| Terminó bien si… | Las filas cargadas son iguales al `count(*)` de la API (57.835 el 2026-12-14), no hay llaves repetidas (57.835 llaves = 57.835 filas) y el indicador desde el hecho da lo mismo que desde la consulta, entidad por entidad. |
 | No vamos a construir | Predicción de tasas, un simulador de crédito, análisis por sexo o grupo étnico ni recomendaciones a personas naturales. |
 
 ## Contrato de datos
@@ -32,7 +32,8 @@ Equipo E13 · Análisis de Datos Intermedio · Estud-IA (Capa 2)
 | 2026-11-30 | Filtro: Medellín, microempresa, crédito productivo, desde 2025 | Medellín y microempresa solas dan 537.766 filas (más del tope de 100.000). Con crédito productivo y desde 2025 quedan 57.835. |
 | 2026-11-30 | El `$where` va primero en `API_FILTRO` | `extraer.py` quita las comillas del final del valor del `.env`; si el filtro termina en `'2025-01-01'` se rompe. |
 | 2026-11-30 | Tasa en 0.0 pasa a nulo en el staging (T3) | Un crédito productivo al 0 % efectivo anual no es una tasa real; si se deja, baja el promedio ponderado. |
-| 2026-12-01 | sexo y grupo_etnico no pasan al staging | Muchas filas tienen numero_de_creditos = 1: son casi un crédito individual. El proyecto no analiza esas variables. |
+| 2026-12-01 | sexo y grupo_etnico vuelven al staging (se había decidido quitarlas) | Son parte de la llave: sin ellas, la misma llave se repite hasta 5 veces (ej.: Banco Caja Social, corte 2026-03-13, CIIU 9602). Con ellas, 57.835 llaves = 57.835 filas. El proyecto no las analiza. |
+| 2026-12-01 | Indicador 1 en 2026 (enero–agosto), por entidad | Es el año más reciente completo en la fuente (último corte 2026-08-28) y da una cifra por entidad, fácil de comparar. La versión mes a mes queda para el indicador 3. |
 
 ## Reglas del repositorio
 
@@ -64,10 +65,9 @@ Archivo: `sql/stg_w9zh_vetq.sql` (vista `staging.stg_w9zh_vetq`).
 | montos_desembolsados | montos_desembolsados | T1: texto a número |
 | numero_de_creditos | numero_de_creditos | T1: texto a entero |
 | tamano_de_empresa, tipo_de_credito, tipo_de_garantia, producto_de_credito, plazo_de_credito | tama_o_de_empresa, tipo_de_cr_dito, tipo_de_garant_a, producto_de_cr_dito, plazo_de_cr_dito | Solo cambia el nombre |
-| Las demás (entidad, tipo de persona, CIIU, municipio…) | La misma columna | Pasan igual |
+| Las demás (entidad, tipo de persona, sexo, grupo étnico, CIIU, municipio…) | La misma columna | Pasan igual (sexo y grupo étnico solo porque son parte de la llave) |
 | archivo_origen | archivo_origen | Pasa igual: de qué bruto viene |
 | — | socrata_creado, socrata_actualizado, socrata_version | No pasan: son metadatos de datos.gov.co |
-| — | sexo, grupo_etnico | No pasan: muchas filas son de un solo crédito y el proyecto no los usa |
 
 ### Conteo antes y después (`sql/controles_stg.sql`)
 
@@ -77,3 +77,74 @@ Archivo: `sql/stg_w9zh_vetq.sql` (vista `staging.stg_w9zh_vetq`).
 | T1: textos que no convirtieron | 0 | — | Sí: todos los números llegaron bien escritos |
 | T2: fechas de corte distintas | 91 | 91 | Sí: solo se quitó la hora |
 | T3: tasas en 0 → nulas | 254 en 0 | 0 en 0 | Sí: las 254 filas de Bold C.F. quedaron nulas |
+
+## Mi indicador (S6)
+
+Pregunta: ¿Qué entidades le prestan más barato a las microempresas de Medellín en crédito productivo?
+
+Una fila del staging = lo que una entidad desembolsó en crédito productivo a microempresas de Medellín en una semana, para una misma combinación de categorías.
+
+Llave (13 columnas): codigo_entidad, fecha_corte, tipo_de_persona, sexo, grupo_etnico, tipo_de_garantia, producto_de_credito, plazo_de_credito, antiguedad_de_la_empresa, tipo_de_tasa, rango_monto_desembolsado, clase_deudor, codigo_ciiu.
+
+| Columna | ¿En la llave? | Por qué |
+|---|---|---|
+| codigo_entidad | Sí | Quién presta |
+| fecha_corte | Sí | Cuándo (semana) |
+| tipo_de_persona, sexo, grupo_etnico, antiguedad_de_la_empresa, codigo_ciiu, clase_deudor | Sí | A quién le prestan |
+| tipo_de_garantia, producto_de_credito, plazo_de_credito, tipo_de_tasa, rango_monto_desembolsado | Sí | Qué crédito |
+| codigo_municipio, tamano_de_empresa, tipo_de_credito | No | Iguales en todas las filas (filtro de la extracción) |
+| tasa_efectiva_promedio, montos_desembolsados, numero_de_creditos | No | Es lo que se pondera o se suma |
+| id_fila | No | Cambia en cada fila |
+
+Granularidad (`sql/granularidad.sql`):
+
+| Cifra | Esperaba | Salió |
+|---|---|---|
+| Filas | 57.835 | 57.835 |
+| Llaves | 57.835 | 57.835 |
+| Llaves con sus valores | 57.835 | 57.835 |
+
+H1: si una llave se repite, se queda la de menor `id_fila`. No hay una fecha de actualización que diga cuál copia es la buena; en la fuente no hay copias, así que la regla no cambia nada, pero queda escrita.
+
+Indicador 1 (`sql/indicador_1.sql`): tasa efectiva anual promedio **ponderada por monto desembolsado** (SUM(tasa × monto) / SUM(monto)), por entidad, en 2026 (enero a agosto). Entran las filas con n_copia = 1, de 2026, con tasa y con monto.
+
+| Control (`sql/controles_indicador.sql`) | Esperaba | Salió | ¿Cuadra? |
+|---|---|---|---|
+| 01 filas en el staging | 57.835 | 57.835 | Sí |
+| Llaves distintas = filas con n_copia = 1 (02 = 03) | iguales: 57.835 | 57.835 = 57.835 | Sí |
+| 04 filas que entran al indicador | 23.880 (15 entidades) | 27.296 (15 entidades) | Sí: la fuente creció; siguen 15 entidades |
+| 05 filas de 2026 que no entran por tasa nula (T3) | 254 | 254 | Sí |
+
+Resultado en BigQuery (corrida del 2026-12-14):
+
+| Entidad | Filas que entran | Monto desembolsado | Tasa ponderada (% E.A.) |
+|---|---|---|---|
+| AV Villas | 3 | 352.000.000 | 14,70 |
+| Finandina | 9 | 766.613.390 | 23,14 |
+| GM Financial Colombia | 42 | 4.498.614.607 | 24,00 |
+| Confiar | 642 | 9.366.081.953 | 24,66 |
+| Banagrario | 569 | 7.503.448.000 | 30,42 |
+| JFK Cooperativa Financiera | 443 | 8.779.825.352 | 31,62 |
+| Bancolombia | 3.091 | 62.280.332.088 | 36,13 |
+| Cotrafa | 382 | 4.440.394.412 | 37,60 |
+| Cooperativa Financiera de Antioquia | 770 | 11.454.044.000 | 37,96 |
+| Banco Caja Social | 3.018 | 60.454.478.943 | 38,65 |
+| Bancamía | 4.413 | 88.920.834.315 | 46,15 |
+| Mibanco | 9.051 | 119.388.082.931 | 46,36 |
+| Banco W | 973 | 11.009.470.891 | 50,23 |
+| Bold C.F. | 3.334 | 8.175.577.945 | 54,30 |
+| Banco Santander | 556 | 3.898.155.107 | 58,12 |
+
+Lectura: Mibanco y Bancamía, las entidades que más le prestan a microempresas, cobran cerca de 46,2 %, unos 10 puntos más que Bancolombia (36,1 %) o Banco Caja Social (38,7 %). AV Villas, Finandina y GM Financial tienen tasas bajas, pero con muy pocas filas: no alcanzan para recomendarlas.
+
+Lo que el indicador no dice: es la tasa promedio de lo que sí se desembolsó, no la tasa que le ofrecen a un microempresario nuevo; no muestra a quién le negaron el crédito ni los costos que no van en la tasa (seguros, comisiones).
+
+## Mi hecho (S6)
+
+Una fila de `mart.fct_desembolsos` = una llave del staging: lo que una entidad desembolsó en una semana para una combinación de categorías, con la tasa, el monto, el número de créditos y la columna `mes` (H2).
+
+| Control | Esperaba | Salió | ¿Cuadra? |
+|---|---|---|---|
+| Filas del staging → filas del hecho | 57.835 → 57.835 | | |
+| Llaves = filas en el hecho (`sql/granularidad_hecho.sql`) | 57.835 = 57.835 | | |
+| El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta, entidad por entidad | Sí | | |

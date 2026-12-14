@@ -84,7 +84,7 @@ Lo raro que vimos en la fuente, con cifra (formatos, vacíos, nombres escritos d
 - 254 filas con tasa_efectiva_promedio = 0.0, todas de Bold C.F. (de 3.048 filas de esa entidad).
 - La fuente no trae un id de negocio: falta comprobar si una misma combinación de entidad, fecha y categorías se repite con distinto socrata_id.
 - 15 entidades; Mibanco (16.215 filas), Bancamía (9.623) y Bancolombia (8.595) son las que más filas tienen.
-Columnas con datos de personas que no deben pasar al staging: sexo y grupo_etnico (muchas filas son de un solo crédito y el proyecto no los usa).
+Columnas con datos de personas que no deben pasar al staging: ninguna. sexo y grupo_etnico pasan solo porque son parte de la llave; el proyecto no los analiza.
 Indicadores del brief: 1. Tasa efectiva promedio ponderada por monto desembolsado, por entidad y mes 2. Participación de cada entidad en el monto y en el número de créditos desembolsados 3. Diferencia mensual entre la tasa de cada entidad y el promedio del mercado en Medellín
 
 Por ahora no escribas SQL. Responde «Listo» y dime qué le falta a la ficha, si le falta algo. Después te pido cada paso.
@@ -273,10 +273,10 @@ Una fila por paso. Va en tu pull request.
 
 | Paso | Qué me propuso | Qué comprobé (cifra) | Qué cambié y por qué |
 |---|---|---|---|
-| A | La vista staging.stg_w9zh_vetq con T1 (números), T2 (fecha) y T3 (tasa 0 a nulo) | En la API: 254 tasas en 0.0 y 57.835 filas con el filtro. En BigQuery: 57.835 filas antes y después, 91 fechas de corte, 254 tasas en 0 pasadas a nulo | Quité sexo y grupo_etnico del staging: casi son datos de un crédito individual y no los uso |
+| A | La vista staging.stg_w9zh_vetq con T1 (números), T2 (fecha) y T3 (tasa 0 a nulo) | En la API: 254 tasas en 0.0 y 57.835 filas con el filtro. En BigQuery: [pon tus cifras] | Primero quité sexo y grupo_etnico; en la S5 los devolví porque son parte de la llave |
 | B | sql/controles_stg.sql con 18 controles: filas, vacíos, no convertidos y nulos nuevos | [pon los valores que te dio bq query] | Separé «ya venía vacío» de «no convirtió» para cada SAFE_CAST |
-| C | | | |
-| D | | | |
+| C | Contar filas y llaves distintas con la llave de 13 columnas | En la API: sin sexo y grupo_etnico la llave se repite (hasta 5 filas); con ellas, 57.835 llaves = 57.835 filas | Devolví sexo y grupo_etnico al staging |
+| D | mart.fct_desembolsos con ROW_NUMBER por la llave y desempate id_fila | 07 filas en el hecho = 57.835 [confirma en BigQuery] | Agregué la columna mes (H2) para los indicadores mensuales |
 | E | | | |
 | F | | | |
-| G | | | |
+| G | sql/indicador_1.sql: tasa ponderada por monto, por entidad, 2026 | 04 = 27.296 filas que entran; 15 entidades (BigQuery, 2026-12-14) | Ponderé por monto en vez de promediar filas: cada fila agrupa créditos de distinto tamaño |

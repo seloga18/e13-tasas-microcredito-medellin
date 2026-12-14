@@ -12,8 +12,9 @@
 -- Renombres (no cambian el dato): las columnas que la API trae sin tildes ni ñ
 --    (tama_o_de_empresa, tipo_de_cr_dito, ...) quedan con un nombre legible.
 -- No pasan al staging: socrata_creado, socrata_actualizado, socrata_version
---    (son metadatos de la plataforma datos.gov.co, no del crédito), ni sexo ni grupo_etnico:
---    muchas filas son de un solo crédito (numero_de_creditos = 1) y el proyecto no los usa.
+--    (son metadatos de la plataforma datos.gov.co, no del crédito).
+-- sexo y grupo_etnico sí pasan: son parte de la llave (sin ellas, la llave se repite),
+--    pero el proyecto no los analiza.
 -- El staging no quita filas.
 CREATE OR REPLACE VIEW staging.stg_w9zh_vetq AS
 SELECT
@@ -24,6 +25,7 @@ SELECT
   codigo_entidad,
   nombre_entidad,
   tipo_de_persona,
+  sexo,
   tama_o_de_empresa AS tamano_de_empresa,
   tipo_de_cr_dito AS tipo_de_credito,
   tipo_de_garant_a AS tipo_de_garantia,
@@ -33,6 +35,7 @@ SELECT
   SAFE_CAST(margen_adicional_a_la AS NUMERIC) AS margen_adicional,             -- T1
   SAFE_CAST(montos_desembolsados AS NUMERIC) AS montos_desembolsados,          -- T1
   SAFE_CAST(numero_de_creditos AS INT64) AS numero_de_creditos,                -- T1
+  grupo_etnico,
   antiguedad_de_la_empresa,
   tipo_de_tasa,
   rango_monto_desembolsado,
