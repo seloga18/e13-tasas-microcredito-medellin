@@ -182,14 +182,14 @@ Una fila de `mart.dim_entidad` = una entidad financiera. **Clave:** `tipo_entida
 
 | Control | Esperado | Salió | ¿Es lo esperado? |
 |---|---|---|---|
-| 01 filas en el hecho | 57.835 | | |
-| 02 claves repetidas en la dimensión | 0 | | |
-| 03 filas del hecho sin dimensión | 0 | | |
-| 04 filas después del JOIN | = 01 | | |
-| 05 = 06 monto antes y después del JOIN | iguales | | |
-| 07 filas de la dimensión | 15 | | |
+| 01 filas en el hecho | 57.835 | 57.835 | Sí |
+| 02 claves repetidas en la dimensión | 0 | 0 | Sí |
+| 03 filas del hecho sin dimensión | 0 | 0 | Sí |
+| 04 filas después del JOIN | = 01 | 57.835 | Sí |
+| 05 = 06 monto antes y después del JOIN | iguales | 828.306.365.600 = 828.306.365.600 | Sí |
+| 07 filas de la dimensión | 15 | 15 | Sí |
 
-El indicador desde el mart (`sql/indicador_1_mart.sql`) = el de la S6, entidad por entidad: [Sí/No], y ahora trae el tipo de entidad.
+El indicador desde el mart (`sql/indicador_1_mart.sql`) = el de la S6, entidad por entidad: Sí, y ahora trae el tipo de entidad.
 
 Con mi indicador quiero mostrar que las entidades que más le prestan a las microempresas de Medellín no son las que cobran menos.
 
