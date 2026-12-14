@@ -145,6 +145,68 @@ Una fila de `mart.fct_desembolsos` = una llave del staging: lo que una entidad d
 
 | Control | Esperaba | Salió | ¿Cuadra? |
 |---|---|---|---|
-| Filas del staging → filas del hecho | 57.835 → 57.835 | | |
-| Llaves = filas en el hecho (`sql/granularidad_hecho.sql`) | 57.835 = 57.835 | | |
-| El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta, entidad por entidad | Sí | | |
+| Filas del staging → filas del hecho | 57.835 → 57.835 | 57.835 → 57.835 | Sí |
+| Llaves = filas en el hecho (`sql/granularidad_hecho.sql`) | 57.835 = 57.835 | 57.835 = 57.835 | Sí |
+| El indicador desde el hecho (`sql/indicador_1_desde_hecho.sql`) = el de la consulta, entidad por entidad | Sí | Sí: las 15 entidades dan igual | Sí |
+
+## Mi consulta en 3 respuestas (S6)
+Consulta: sql/indicador_1.sql
+1. ¿Por qué Mibanco tiene 9.051 filas y AV Villas solo 3? ¿Qué te dice eso sobre confiar en la tasa de cada uno?
+   Respuesta: Con 9.051 filas y unos 119 mil millones desembolsados, la tasa de Mibanco es un promedio sólido. La de AV Villas sale de 3 desembolsos y podría ser un caso puntual.
+2. ¿Por qué se calcula el indicador también desde la tabla de hechos y se compara?
+   Respuesta: Si el indicador sale igual desde la consulta y desde el hecho, se comprueba que el hecho no perdió ni duplicó filas y que guarda bien la tasa y el monto. Las 15 entidades dieron igual y hay 57.835 filas en ambos lados.
+3. Si una entidad tiene muy pocas filas (como AV Villas), ¿la recomendarías a un microempresario con base en su tasa? ¿Por qué?
+   Respuesta: No. Las entidades están obligadas a reportar a la Superfinanciera, así que 3 registros indican que AV Villas casi no le presta a microempresas en Medellín. Es una muestra muy pequeña para considerarla representativa, y su tasa podría cambiar mucho con una sola semana nueva.
+
+## Mis controles (S7)
+
+`sql/controles.sql`: una pregunta por dimensión de calidad. El esperado se escribió antes de correr.
+
+| Control | Esperado | De dónde sale | Salió | Estado |
+|---|---|---|---|---|
+| 1 Completitud: filas del hecho sin monto desembolsado | 0 | Cada fila es un desembolso: siempre trae monto | 0 | OK |
+| 2 Unicidad: llaves repetidas en el hecho | 0 | Una fila por llave (S6, H1) | 0 | OK |
+| 3 Consistencia: filas del bruto − filas del staging | 0 | El staging no quita filas (S4) | 0 | OK |
+| 4 Oportunidad: meses desde el último corte | ≤ 1 | La ficha dice que se actualiza cada semana | 3 | REVISAR |
+| 5 Consistencia: formas de más en nombre_entidad | 0 | La API dio 15 nombres distintos, todos diferentes | 0 | OK |
+
+**El control 4 da REVISAR, y es verdad:** el histórico (`w9zh-vetq`) llega hasta el corte del 2026-08-28, aunque la ficha dice «semanal». La versión de los últimos dos meses (`qzsc-9esp`) sí llega a noviembre. No cambié el esperado: es un **límite** del proyecto. Las cifras describen enero de 2025 a agosto de 2026.
+
+**Lo vi fallar:** en el control 2 quité `sexo` y `grupo_etnico` de la llave. Dio 2.038 (REVISAR): son las filas que solo se diferencian por esas dos columnas (en la API, una misma llave sin ellas llegó a tener 5 filas). Volví a dejar la línea como estaba.
+
+## Modelo (S7)
+
+Una fila de `mart.dim_entidad` = una entidad financiera. **Clave:** `tipo_entidad` + `codigo_entidad`. El código de la Superfinanciera se puede repetir entre tipos de entidad, por eso van los dos. **Regla:** si una clave llega con dos nombres, se queda el del corte más reciente. Atributos: `nombre_entidad` y `nombre_tipo_entidad` (banco, compañía de financiamiento, cooperativa…).
+
+`sql/controles_mart.sql`:
+
+| Control | Esperado | Salió | ¿Es lo esperado? |
+|---|---|---|---|
+| 01 filas en el hecho | 57.835 | 57.835 | Sí |
+| 02 claves repetidas en la dimensión | 0 | 0 | Sí |
+| 03 filas del hecho sin dimensión | 0 | 0 | Sí |
+| 04 filas después del JOIN | = 01 | 57.835 | Sí |
+| 05 = 06 monto antes y después del JOIN | iguales | 828.306.365.600 = 828.306.365.600 | Sí |
+| 07 filas de la dimensión | 15 | 15 | Sí |
+
+El indicador desde el mart (`sql/indicador_1_mart.sql`) = el de la S6, entidad por entidad: Sí, y ahora trae el tipo de entidad.
+
+Con mi indicador quiero mostrar que las entidades que más le prestan a las microempresas de Medellín no son las que cobran menos.
+
+## Mi conclusión (S8)
+
+**Población y periodo:** créditos productivos **desembolsados** a microempresas de Medellín, reportados a la Superfinanciera, de enero de 2025 a agosto de 2026 (`sql/periodo.sql`). 2025 tiene 12 meses; 2026, 8 (de enero a agosto). Por eso solo comparo meses iguales entre años. **Unidad:** tasa efectiva anual (%), ponderada por monto desembolsado; montos en pesos corrientes.
+
+**Hallazgo 1 (`sql/hallazgo_1.sql`):** En enero–agosto de 2026, las dos entidades que más desembolsaron crédito productivo a microempresas de Medellín (Mibanco y Bancamía, el 51,7 % del monto) lo hicieron a una tasa ponderada de 46,55 %, frente a 37,47 % del resto de entidades: 9,1 puntos más. [Cifras de la API del 2026-12-01; confírmalas con BigQuery.]
+
+**Hallazgo 2 (`sql/hallazgo_2.sql`):** En los mismos meses (enero–agosto), la tasa ponderada del mercado pasó de [tasa_2025] % en 2025 a [tasa_2026] % en 2026 ([cambio_puntos] puntos, [cambio_pct] %).
+
+**¿Cuánto confiar?** Mi indicador es un valor que alguien fija: cada entidad pone la tasa de sus créditos y en la fuente están todos los desembolsos reportados, no una muestra. Por eso no hago prueba de azar: describo el cambio y el %, con periodos comparables (los mismos 8 meses). Lo que sí puede mover la cifra sin que cambien los precios es la **mezcla**: si en un año se desembolsan más créditos a plazos cortos o montos pequeños (que suelen tener tasas más altas), el promedio ponderado sube aunque ninguna entidad cambie su tasa.
+
+**Lo que no dice:**
+- No es la tasa que le ofrecen a un microempresario nuevo: es el promedio de lo que sí se desembolsó. No ve los créditos negados.
+- No incluye costos fuera de la tasa (seguros, comisiones del FNG).
+- No explica por qué Mibanco y Bancamía cobran más. Puede ser que le presten a clientes más riesgosos, sin historial o con montos más pequeños, pero los datos no lo muestran.
+- Solo Medellín, solo microempresas, solo crédito productivo, hasta agosto de 2026 (el histórico no está al día: control 4).
+
+**Recomendación:** Para el equipo de fortalecimiento empresarial de la Secretaría de Desarrollo Económico, incluir en la ruta de financiación entidades con tasas ponderadas cercanas a 36–38 % y mucho volumen (Bancolombia, Banco Caja Social) y cooperativas como Confiar, además de Mibanco y Bancamía, porque estas dos cobran unos 9 puntos más en promedio. Antes de decidir, verificar con cada entidad sus requisitos (las de tasa más baja pueden exigir historial crediticio o garantías que muchos microempresarios no tienen) y comparar con las cifras de septiembre a noviembre de `qzsc-9esp`.
