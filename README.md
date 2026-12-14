@@ -11,9 +11,9 @@ Equipo E13 · Análisis de Datos Intermedio · Estud-IA (Capa 2)
 | Fuente con API | Superfinanciera · Tasas de interés activas por tipo de crédito (histórico): `https://www.datos.gov.co/resource/w9zh-vetq.json`, con el filtro `codigo_municipio=05001`, `tama_o_de_empresa=Microempresa`, `tipo_de_cr_dito=Crédito productivo` y `fecha_corte >= 2025-01-01` |
 | Qué representa una fila | El total de una semana (fecha de corte) de los créditos productivos que una entidad desembolsó a microempresas de Medellín, para una misma combinación de producto, plazo, garantía, tipo de persona, rango de monto, CIIU y otras categorías. No es un crédito individual. |
 | Campo que la identifica | `:id` de la API (`socrata_id` en BigQuery). La fuente no trae un id de negocio. |
-| Cada cuánto se actualiza | Semanal según la ficha. El histórico llega hasta el corte del 2026-08-28. |
+| Cada cuánto se actualiza | Semanal según la ficha. El histórico llega hasta el corte del 2026-09-25. |
 | Dato a confirmar | Qué significan las tasas en 0.0 (254 filas, todas de Bold C.F.) y si una misma combinación de entidad, fecha y categorías se repite con distinto `:id`. |
-| Tres indicadores | 1. Tasa efectiva promedio ponderada por monto desembolsado, por entidad, en 2026 (enero–agosto). · 2. Participación de cada entidad en el monto y en el número de créditos desembolsados. · 3. Diferencia mensual entre la tasa de cada entidad y el promedio del mercado en Medellín. |
+| Tres indicadores | 1. Tasa efectiva promedio ponderada por monto desembolsado, por entidad, en 2026 (enero–septiembre). · 2. Participación de cada entidad en el monto y en el número de créditos desembolsados. · 3. Diferencia mensual entre la tasa de cada entidad y el promedio del mercado en Medellín. |
 | Terminó bien si… | Las filas cargadas son iguales al `count(*)` de la API (57.835 el 2026-12-14), no hay llaves repetidas (57.835 llaves = 57.835 filas) y el indicador desde el hecho da lo mismo que desde la consulta, entidad por entidad. |
 | No vamos a construir | Predicción de tasas, un simulador de crédito, análisis por sexo o grupo étnico ni recomendaciones a personas naturales. |
 
@@ -33,7 +33,7 @@ Equipo E13 · Análisis de Datos Intermedio · Estud-IA (Capa 2)
 | 2026-11-30 | El `$where` va primero en `API_FILTRO` | `extraer.py` quita las comillas del final del valor del `.env`; si el filtro termina en `'2025-01-01'` se rompe. |
 | 2026-11-30 | Tasa en 0.0 pasa a nulo en el staging (T3) | Un crédito productivo al 0 % efectivo anual no es una tasa real; si se deja, baja el promedio ponderado. |
 | 2026-12-01 | sexo y grupo_etnico vuelven al staging (se había decidido quitarlas) | Son parte de la llave: sin ellas, la misma llave se repite hasta 5 veces (ej.: Banco Caja Social, corte 2026-03-13, CIIU 9602). Con ellas, 57.835 llaves = 57.835 filas. El proyecto no las analiza. |
-| 2026-12-01 | Indicador 1 en 2026 (enero–agosto), por entidad | Es el año más reciente completo en la fuente (último corte 2026-08-28) y da una cifra por entidad, fácil de comparar. La versión mes a mes queda para el indicador 3. |
+| 2026-12-01 | Indicador 1 en 2026 (enero–septiembre), por entidad | Es el año más reciente completo en la fuente (último corte 2026-09-25) y da una cifra por entidad, fácil de comparar. La versión mes a mes queda para el indicador 3. |
 
 ## Reglas del repositorio
 
@@ -106,7 +106,7 @@ Granularidad (`sql/granularidad.sql`):
 
 H1: si una llave se repite, se queda la de menor `id_fila`. No hay una fecha de actualización que diga cuál copia es la buena; en la fuente no hay copias, así que la regla no cambia nada, pero queda escrita.
 
-Indicador 1 (`sql/indicador_1.sql`): tasa efectiva anual promedio **ponderada por monto desembolsado** (SUM(tasa × monto) / SUM(monto)), por entidad, en 2026 (enero a agosto). Entran las filas con n_copia = 1, de 2026, con tasa y con monto.
+Indicador 1 (`sql/indicador_1.sql`): tasa efectiva anual promedio **ponderada por monto desembolsado** (SUM(tasa × monto) / SUM(monto)), por entidad, en 2026 (enero a septiembre). Entran las filas con n_copia = 1, de 2026, con tasa y con monto.
 
 | Control (`sql/controles_indicador.sql`) | Esperaba | Salió | ¿Cuadra? |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Consulta: sql/indicador_1.sql
 | 4 Oportunidad: meses desde el último corte | ≤ 1 | La ficha dice que se actualiza cada semana | 3 | REVISAR |
 | 5 Consistencia: formas de más en nombre_entidad | 0 | La API dio 15 nombres distintos, todos diferentes | 0 | OK |
 
-**El control 4 da REVISAR, y es verdad:** el histórico (`w9zh-vetq`) llega hasta el corte del 2026-08-28, aunque la ficha dice «semanal». La versión de los últimos dos meses (`qzsc-9esp`) sí llega a noviembre. No cambié el esperado: es un **límite** del proyecto. Las cifras describen enero de 2025 a agosto de 2026.
+**El control 4 da REVISAR, y es verdad:** el histórico (`w9zh-vetq`) llega hasta el corte del 2026-09-25, aunque la ficha dice «semanal». La versión de los últimos dos meses (`qzsc-9esp`) sí llega a noviembre. No cambié el esperado: es un **límite** del proyecto. Las cifras describen enero de 2025 a septiembre de 2026.
 
 **Lo vi fallar:** en el control 2 quité `sexo` y `grupo_etnico` de la llave. Dio 2.038 (REVISAR): son las filas que solo se diferencian por esas dos columnas (en la API, una misma llave sin ellas llegó a tener 5 filas). Volví a dejar la línea como estaba.
 
@@ -195,11 +195,11 @@ Con mi indicador quiero mostrar que las entidades que más le prestan a las micr
 
 ## Mi conclusión (S8)
 
-**Población y periodo:** créditos productivos **desembolsados** a microempresas de Medellín, reportados a la Superfinanciera, de enero de 2025 a agosto de 2026 (`sql/periodo.sql`). 2025 tiene 12 meses; 2026, 8 (de enero a agosto). Por eso solo comparo meses iguales entre años. **Unidad:** tasa efectiva anual (%), ponderada por monto desembolsado; montos en pesos corrientes.
+**Población y periodo:** créditos productivos **desembolsados** a microempresas de Medellín, reportados a la Superfinanciera, de enero de 2025 a septiembre de 2026 (`sql/periodo.sql`). 2025 tiene 12 meses; 2026, 9 (de enero a septiembre; último corte 2026-09-25). Por eso, para comparar años, solo uso los mismos meses (enero–agosto). **Unidad:** tasa efectiva anual (%), ponderada por monto desembolsado; montos en pesos corrientes.
 
-**Hallazgo 1 (`sql/hallazgo_1.sql`):** En enero–agosto de 2026, las dos entidades que más desembolsaron crédito productivo a microempresas de Medellín (Mibanco y Bancamía, el 51,7 % del monto) lo hicieron a una tasa ponderada de 46,55 %, frente a 37,47 % del resto de entidades: 9,1 puntos más. [Cifras de la API del 2026-12-01; confírmalas con BigQuery.]
+**Hallazgo 1 (`sql/hallazgo_1.sql`):** En enero–septiembre de 2026, las dos entidades que más desembolsaron crédito productivo a microempresas de Medellín (Mibanco y Bancamía, el 51,9 % del monto) lo hicieron a una tasa ponderada de 46,27 %, frente a 37,72 % del resto de entidades: 8,55 puntos más.
 
-**Hallazgo 2 (`sql/hallazgo_2.sql`):** En los mismos meses (enero–agosto), la tasa ponderada del mercado pasó de [tasa_2025] % en 2025 a [tasa_2026] % en 2026 ([cambio_puntos] puntos, [cambio_pct] %).
+**Hallazgo 2 (`sql/hallazgo_2.sql`):** En los mismos meses (enero–agosto), la tasa ponderada del mercado subió de 39,40 % en 2025 a 42,16 % en 2026 (+2,76 puntos, +7 %). El monto desembolsado pasó de 276,6 a 351,7 miles de millones de pesos.
 
 **¿Cuánto confiar?** Mi indicador es un valor que alguien fija: cada entidad pone la tasa de sus créditos y en la fuente están todos los desembolsos reportados, no una muestra. Por eso no hago prueba de azar: describo el cambio y el %, con periodos comparables (los mismos 8 meses). Lo que sí puede mover la cifra sin que cambien los precios es la **mezcla**: si en un año se desembolsan más créditos a plazos cortos o montos pequeños (que suelen tener tasas más altas), el promedio ponderado sube aunque ninguna entidad cambie su tasa.
 
@@ -207,6 +207,24 @@ Con mi indicador quiero mostrar que las entidades que más le prestan a las micr
 - No es la tasa que le ofrecen a un microempresario nuevo: es el promedio de lo que sí se desembolsó. No ve los créditos negados.
 - No incluye costos fuera de la tasa (seguros, comisiones del FNG).
 - No explica por qué Mibanco y Bancamía cobran más. Puede ser que le presten a clientes más riesgosos, sin historial o con montos más pequeños, pero los datos no lo muestran.
-- Solo Medellín, solo microempresas, solo crédito productivo, hasta agosto de 2026 (el histórico no está al día: control 4).
+- Solo Medellín, solo microempresas, solo crédito productivo, hasta septiembre de 2026 (el histórico no está al día: control 4).
 
-**Recomendación:** Para el equipo de fortalecimiento empresarial de la Secretaría de Desarrollo Económico, incluir en la ruta de financiación entidades con tasas ponderadas cercanas a 36–38 % y mucho volumen (Bancolombia, Banco Caja Social) y cooperativas como Confiar, además de Mibanco y Bancamía, porque estas dos cobran unos 9 puntos más en promedio. Antes de decidir, verificar con cada entidad sus requisitos (las de tasa más baja pueden exigir historial crediticio o garantías que muchos microempresarios no tienen) y comparar con las cifras de septiembre a noviembre de `qzsc-9esp`.
+**Recomendación:** Para el equipo de fortalecimiento empresarial de la Secretaría de Desarrollo Económico, incluir en la ruta de financiación entidades con tasas ponderadas cercanas a 36–38 % y mucho volumen (Bancolombia, Banco Caja Social) y cooperativas como Confiar, además de Mibanco y Bancamía, porque estas dos cobran unos 8,5 puntos más en promedio. Antes de decidir, verificar con cada entidad sus requisitos (las de tasa más baja pueden exigir historial crediticio o garantías que muchos microempresarios no tienen) y comparar con las cifras de octubre a noviembre de `qzsc-9esp`.
+
+## Mi consulta en 3 respuestas (S7)
+Consulta: sql/controles.sql y sql/controles_mart.sql
+1. ¿Por qué comparar el monto antes y después del JOIN (828.306.365.600) y no solo las filas?
+   Respuesta: Porque el número de filas puede cuadrar por casualidad, por ejemplo si se pierde una fila y se duplica otra. El monto es lo que pesa en mi indicador: si una fila grande se duplicara, el monto cambiaría. Me dio 828.306.365.600 antes y después, así que el JOIN no infló nada.
+2. ¿Por qué el control 4 da 3 meses y aun así no cambiaste el esperado?
+   Respuesta: No subí el esperado porque eso sería esconder que la fuente lleva 3 meses sin actualizarse (último corte 2026-09-25), aunque la ficha dice que es semanal. Prefiero dejarlo en REVISAR y decir que mis cifras llegan hasta septiembre de 2026.
+3. ¿Por qué la clave de la dimensión es tipo_entidad + codigo_entidad y no solo el código?
+   Respuesta: Porque la Superfinanciera numera las entidades dentro de cada tipo, y un banco y una cooperativa podrían tener el mismo código. Con el código solo se mezclarían y el JOIN duplicaría filas. Con los dos campos me dio 0 claves repetidas y 15 entidades.
+
+## Mi consulta en 3 respuestas (S8)
+Consulta: sql/hallazgo_1.sql y sql/hallazgo_2.sql
+1. ¿Qué significa que Mibanco y Bancamía tengan el 51,9 % del monto?
+   Respuesta: Que de cada 100 pesos que se prestaron en crédito productivo a microempresas de Medellín en 2026, casi 52 los prestaron esas dos entidades. Las otras 13 juntas prestan menos. Por eso su tasa (46,27 %) es la que paga la mayoría de microempresarios.
+2. ¿Por qué no se hace una prueba de azar (estadística)?
+   Respuesta: Porque no trabajo con una muestra: la fuente trae todos los desembolsos reportados a la Superfinanciera. Además, la tasa no sale al azar, la fija cada entidad. Por eso solo describo el cambio (+2,76 puntos, +7 %) con periodos comparables.
+3. ¿Por qué el hallazgo 2 compara solo enero–agosto y no el año completo?
+   Respuesta: Porque 2026 no está completo. Si comparo 12 meses de 2025 contra 9 de 2026, mezclo épocas distintas del año, como diciembre. Usando los mismos 8 meses en los dos años la comparación es justa: me dio 8 y 8.
