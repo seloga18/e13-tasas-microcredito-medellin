@@ -18,6 +18,7 @@ WITH numeradas AS (
 )
 SELECT
   codigo_entidad, fecha_corte, tipo_de_persona, sexo, grupo_etnico, tipo_de_garantia, producto_de_credito, plazo_de_credito, antiguedad_de_la_empresa, tipo_de_tasa, rango_monto_desembolsado, clase_deudor, codigo_ciiu,
+  tipo_entidad,                                          -- para cruzar con mart.dim_entidad (S7)
   nombre_entidad,
   DATE_TRUNC(fecha_corte, MONTH) AS mes,                 -- H2
   tasa_efectiva_promedio,
