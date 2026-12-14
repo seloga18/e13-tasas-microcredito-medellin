@@ -210,3 +210,21 @@ Con mi indicador quiero mostrar que las entidades que más le prestan a las micr
 - Solo Medellín, solo microempresas, solo crédito productivo, hasta septiembre de 2026 (el histórico no está al día: control 4).
 
 **Recomendación:** Para el equipo de fortalecimiento empresarial de la Secretaría de Desarrollo Económico, incluir en la ruta de financiación entidades con tasas ponderadas cercanas a 36–38 % y mucho volumen (Bancolombia, Banco Caja Social) y cooperativas como Confiar, además de Mibanco y Bancamía, porque estas dos cobran unos 8,5 puntos más en promedio. Antes de decidir, verificar con cada entidad sus requisitos (las de tasa más baja pueden exigir historial crediticio o garantías que muchos microempresarios no tienen) y comparar con las cifras de octubre a noviembre de `qzsc-9esp`.
+
+## Mi consulta en 3 respuestas (S7)
+Consulta: sql/controles.sql y sql/controles_mart.sql
+1. ¿Por qué comparar el monto antes y después del JOIN (828.306.365.600) y no solo las filas?
+   Respuesta: Porque el número de filas puede cuadrar por casualidad, por ejemplo si se pierde una fila y se duplica otra. El monto es lo que pesa en mi indicador: si una fila grande se duplicara, el monto cambiaría. Me dio 828.306.365.600 antes y después, así que el JOIN no infló nada.
+2. ¿Por qué el control 4 da 3 meses y aun así no cambiaste el esperado?
+   Respuesta: No subí el esperado porque eso sería esconder que la fuente lleva 3 meses sin actualizarse (último corte 2026-09-25), aunque la ficha dice que es semanal. Prefiero dejarlo en REVISAR y decir que mis cifras llegan hasta septiembre de 2026.
+3. ¿Por qué la clave de la dimensión es tipo_entidad + codigo_entidad y no solo el código?
+   Respuesta: Porque la Superfinanciera numera las entidades dentro de cada tipo, y un banco y una cooperativa podrían tener el mismo código. Con el código solo se mezclarían y el JOIN duplicaría filas. Con los dos campos me dio 0 claves repetidas y 15 entidades.
+
+## Mi consulta en 3 respuestas (S8)
+Consulta: sql/hallazgo_1.sql y sql/hallazgo_2.sql
+1. ¿Qué significa que Mibanco y Bancamía tengan el 51,9 % del monto?
+   Respuesta: Que de cada 100 pesos que se prestaron en crédito productivo a microempresas de Medellín en 2026, casi 52 los prestaron esas dos entidades. Las otras 13 juntas prestan menos. Por eso su tasa (46,27 %) es la que paga la mayoría de microempresarios.
+2. ¿Por qué no se hace una prueba de azar (estadística)?
+   Respuesta: Porque no trabajo con una muestra: la fuente trae todos los desembolsos reportados a la Superfinanciera. Además, la tasa no sale al azar, la fija cada entidad. Por eso solo describo el cambio (+2,76 puntos, +7 %) con periodos comparables.
+3. ¿Por qué el hallazgo 2 compara solo enero–agosto y no el año completo?
+   Respuesta: Porque 2026 no está completo. Si comparo 12 meses de 2025 contra 9 de 2026, mezclo épocas distintas del año, como diciembre. Usando los mismos 8 meses en los dos años la comparación es justa: me dio 8 y 8.
